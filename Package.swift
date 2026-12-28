@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "GrammarCore"),
+        .executableTarget(name: "GrammarHelper", dependencies: ["GrammarCore"]),
         .testTarget(name: "GrammarCoreTests", dependencies: ["GrammarCore"]),
     ]
 )

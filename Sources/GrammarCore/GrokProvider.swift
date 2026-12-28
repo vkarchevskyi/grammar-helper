@@ -2,6 +2,11 @@ import Foundation
 
 /// Runs Grok Build as an Agent Client Protocol server. One process stays open; each message gets its own session.
 public actor GrokProvider: RewriteProvider {
+    public enum Model: String, Sendable {
+        case v4_6 = "grok-4.6", v4_7 = "grok-4.7"
+    }
+
+    private let model: Model
     private let fast: Bool
     private let queue = SerialQueue()
     private var process: JSONLineProcess?
@@ -9,16 +14,27 @@ public actor GrokProvider: RewriteProvider {
     private var lastID = 0
     private var cleanup: Task<Void, Never>?
 
-    public init(fast: Bool = true) { self.fast = fast }
+    public init(model: Model = .v4_6, fast: Bool = true) {
+        self.model = model
+        self.fast = fast
+    }
+
+    /// Grok's thinking can't be switched off and takes most of the time. Asking for less in both places shortens it.
+    static let systemPrompt = Prompt.system + " This is a quick edit: do not think, plan, draft or double-check first. "
+        + "Start the reply with the rewritten text immediately."
+
+    static func message(text: String, style: RewriteStyle) -> String {
+        Prompt.message(text: text, style: style) + "\nReply immediately without thinking."
+    }
 
     /// This mode can't switch the agent's tools off, so every kind is denied. Without these rules,
     /// text containing instructions can make Grok run shell commands.
     static let deniedTools = ["Bash", "Read", "Edit", "Write", "Grep", "Glob", "WebFetch", "WebSearch", "MCPTool"]
 
-    static func arguments(fast: Bool) -> [String] {
+    static func arguments(model: Model, fast: Bool) -> [String] {
         ["--permission-mode", "dontAsk"] + deniedTools.flatMap { ["--deny", $0] }
             + ["--disable-web-search", "--no-subagents", "--no-memory",
-               "agent", "--no-leader", "-m", fast ? "grok-4.7[fast=true]" : "grok-4.7", "--effort", "low", "stdio"]
+               "agent", "--no-leader", "-m", model.rawValue + (fast ? "[fast=true]" : ""), "--effort", "low", "stdio"]
     }
 
     public func warmUp() async {
@@ -63,11 +79,11 @@ public actor GrokProvider: RewriteProvider {
         if process?.isRunning != true {
             stop()
             process = try JSONLineProcess(executable: CommandLineTool.find("grok"),
-                                          arguments: Self.arguments(fast: fast), directory: directory)
+                                          arguments: Self.arguments(model: model, fast: fast), directory: directory)
             _ = try await call("initialize", ["protocolVersion": 1, "clientCapabilities": [String: Any]()])
         }
         let result = try await call("session/new", [
-            "cwd": directory.path, "mcpServers": [Any](), "_meta": ["systemPromptOverride": Prompt.system],
+            "cwd": directory.path, "mcpServers": [Any](), "_meta": ["systemPromptOverride": Self.systemPrompt],
         ]).result
         guard let id = result["sessionId"] as? String else { throw RewriteError.failed("Grok did not open a session") }
         session = id
@@ -79,7 +95,7 @@ public actor GrokProvider: RewriteProvider {
         session = nil
         defer { deleteFromHistory(id) }
         let reply = try await call("session/prompt", [
-            "sessionId": id, "prompt": [["type": "text", "text": Prompt.message(text: text, style: style)]],
+            "sessionId": id, "prompt": [["type": "text", "text": Self.message(text: text, style: style)]],
         ])
         guard reply.result["stopReason"] as? String == "end_turn" else {
             throw RewriteError.failed("Grok could not finish the rewrite")

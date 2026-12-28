@@ -24,9 +24,12 @@ entry from that list and allow the app again.
 
 Choose one in the menu bar. Both use your subscription sign-in; API keys are removed from their environment.
 
-- **Grok 4.7** (default), with a **Grok Fast Mode** switch that is on by default. It falls back to standard speed if
-  your plan refuses fast mode.
+- **Grok 4.6** (default): faster than 4.7, but can miss mistakes, mostly in longer texts.
+- **Grok 4.7**: slower, more thorough.
 - **Claude Sonnet**
+
+**Grok Fast Mode** applies to both Grok models and is on by default. It falls back to standard speed if your plan
+refuses it.
 
 This is for personal use: the providers' terms don't allow offering subscription sign-in to other people through an app.
 

@@ -21,10 +21,15 @@ struct ProviderTests {
     }
 
     @Test func grokUsesFastModelAndDeniesTools() {
-        #expect(GrokProvider.arguments(fast: true).contains("grok-4.7[fast=true]"))
-        let standard = GrokProvider.arguments(fast: false)
+        #expect(GrokProvider.arguments(model: .v4_6, fast: true).contains("grok-4.6[fast=true]"))
+        let standard = GrokProvider.arguments(model: .v4_7, fast: false)
         #expect(standard.contains("grok-4.7"))
         #expect(standard.filter { $0 == "--deny" }.count == GrokProvider.deniedTools.count)
+    }
+
+    @Test func grokIsAskedToReplyWithoutThinking() {
+        #expect(GrokProvider.systemPrompt.hasPrefix(Prompt.system))
+        #expect(GrokProvider.message(text: "hi", style: .grammar).hasSuffix(">\nReply immediately without thinking."))
     }
 
     @Test func grokStopsOnToolUse() {

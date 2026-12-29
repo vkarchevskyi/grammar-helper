@@ -58,6 +58,31 @@ struct ProviderTests {
         }
     }
 
+    @Test func codexUsesSubscriptionAndNoTools() {
+        #expect(CodexProvider.arguments.contains("chatgpt"))
+        let thread = CodexProvider.threadParameters(model: "m", directory: "/d")
+        #expect(thread["ephemeral"] as? Bool == true)
+        #expect(thread["isolatedDynamicTools"] as? Bool == true)
+        #expect((thread["dynamicTools"] as? [Any])?.isEmpty == true)
+        #expect((thread["environments"] as? [Any])?.isEmpty == true)
+    }
+
+    @Test func codexReadsTextAndTurnEnd() throws {
+        func event(_ method: String, _ params: [String: Any]) throws -> CodexProvider.Event {
+            try CodexProvider.event(in: ["method": method, "params": params], waitingFor: 1)
+        }
+        guard case .text("Hi") = try event("item/completed", ["item": ["type": "agentMessage", "text": "Hi"]]),
+              case .turnEnded = try event("turn/completed", ["turn": ["status": "completed"]]),
+              case .response = try CodexProvider.event(in: ["id": 1, "result": [:]], waitingFor: 1)
+        else { return #expect(Bool(false)) }
+        #expect(throws: RewriteError.failed("Codex: limit")) {
+            try event("turn/completed", ["turn": ["status": "failed", "error": ["message": "limit"]]])
+        }
+        #expect(throws: RewriteError.toolUseBlocked) {
+            try event("item/started", ["item": ["type": "commandExecution"]])
+        }
+    }
+
     @Test func processTimesOutAndReportsExit() async throws {
         let directory = FileManager.default.temporaryDirectory
         let slow = try JSONLineProcess(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["20"], directory: directory)

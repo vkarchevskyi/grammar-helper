@@ -1,7 +1,7 @@
 import AppKit
 import GrammarCore
 
-// `GrammarHelper --rewrite <style> [grok|grok-4.7|grok-standard|claude]` rewrites standard input and exits. Handy for testing a provider.
+// `GrammarHelper --rewrite <style> [grok|grok-4.7|grok-standard|claude|codex]` rewrites standard input and exits. Handy for testing a provider.
 let arguments = CommandLine.arguments
 if let flag = arguments.firstIndex(of: "--rewrite") {
     let options = arguments.dropFirst(flag + 1)
@@ -11,6 +11,7 @@ if let flag = arguments.firstIndex(of: "--rewrite") {
     }
     let provider: any RewriteProvider = switch options.dropFirst().first {
     case "claude": ClaudeProvider()
+    case "codex": CodexProvider()
     case "grok-4.7": GrokProvider(model: .v4_7)
     case "grok-standard": GrokProvider(fast: false)
     default: GrokProvider()

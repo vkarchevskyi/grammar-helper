@@ -2,13 +2,14 @@ import Foundation
 import GrammarCore
 
 enum ProviderKind: String, CaseIterable {
-    case grok46 = "grok-4.6", grok47 = "grok-4.7", claude
+    case grok46 = "grok-4.6", grok47 = "grok-4.7", claude, codex
 
     var title: String {
         switch self {
         case .grok46: "Grok 4.6"
         case .grok47: "Grok 4.7"
         case .claude: "Claude Sonnet"
+        case .codex: "Codex (GPT-6-Luna)"
         }
     }
 }
@@ -30,6 +31,7 @@ enum Settings {
         case .grok46: GrokProvider(model: .v4_6, fast: grokFast)
         case .grok47: GrokProvider(model: .v4_7, fast: grokFast)
         case .claude: ClaudeProvider()
+        case .codex: CodexProvider()
         }
     }
 }
